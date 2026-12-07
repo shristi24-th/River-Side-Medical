@@ -169,7 +169,7 @@ class Role(Base):
     )
 
 
-# Staff Roles 
+# Staff Roles
 class StaffRole(Base):
     __tablename__ = "staff_roles"
 
@@ -221,7 +221,7 @@ class Service(Base):
     )
 
 
-# Service Providers 
+# Service Providers
 class ServiceProvider(Base):
     __tablename__ = "service_providers"
 
@@ -314,4 +314,3 @@ class Appointment(Base):
         remote_side=lambda: [Appointment.appointment_id],
         foreign_keys=[previous_appointment_id]
     )
-
