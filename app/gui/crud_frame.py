@@ -6,7 +6,6 @@ from tkcalendar import Calendar
 from sqlalchemy import Date, DateTime, Boolean, Float, Integer
 
 from app.models.models import (
-    User,
     Patient,
     Staff,
     Service,
@@ -209,7 +208,6 @@ class DatePicker(ttk.Frame):
 
 
 MODEL_MAP = {
-    "User Admin": User,
     "Patients": Patient,
     "Staff": Staff,
     "Services": Service,

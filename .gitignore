@@ -3,3 +3,9 @@
 app/.idea/
 app/.venv/
 app/__pycache__/
+app/gui/__pycache__/
+app/gui/__pycache__/*
+app/utils/__pycache__/
+app/utils/__pycache__/*
+app/serviceimpl/__pycache__/
+app/serviceimpl/__pycache__/*

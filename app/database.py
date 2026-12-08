@@ -1,15 +1,17 @@
 
+from pathlib import Path
+
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.models.models import Base
 
 
-DATABASE_URL = "sqlite:///../riverside_medical_db.sqlite"
+DATABASE_PATH = Path(__file__).resolve().parents[1] / "riverside_medical_db.sqlite"
 
 
 engine = create_engine(
-    DATABASE_URL,
+    f"sqlite:///{DATABASE_PATH}",
     echo=False,
     connect_args={"check_same_thread": False}
 )

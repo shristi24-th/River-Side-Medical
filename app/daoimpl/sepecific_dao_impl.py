@@ -22,6 +22,19 @@ class UserDAOImpl(BaseDAOImpl):
         super().__init__(sf, User, "user_admin_id")
 
 
+    def get_by_username(self, username):
+
+            def op(session):
+                statement = select(User).where(
+                    User.username == username
+                )
+
+                return session.scalar(statement)
+
+            return self._run("read", op)
+
+
+
 # PATIENT DAO
 class PatientDAOImpl(BaseDAOImpl):
 

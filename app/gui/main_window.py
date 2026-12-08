@@ -43,6 +43,9 @@ class HealthcareApp(tk.Tk):
         # Create one CRUD tab for every entity
         for entity_name in service.daos:
 
+            if entity_name == "User Admin":
+                    continue
+
             frame = CRUDFrame(
                 self.notebook,
                 service,
