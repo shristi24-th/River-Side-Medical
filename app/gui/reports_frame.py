@@ -1,9 +1,11 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
 
+from app.gui.theme import PALETTE, FONT_FAMILY
+
 
 class AppointmentHistoryFrame(ttk.Frame):
-    """Joined appointment history, search, filtering, sorting, and clinical record viewer."""
+    """Minimalist appointment history viewer with multi-table JOIN search, filter, and sort."""
 
     SORT_OPTIONS = {
         "Date (Newest First)": "date_desc",
@@ -13,7 +15,7 @@ class AppointmentHistoryFrame(ttk.Frame):
     }
 
     def __init__(self, parent, service):
-        super().__init__(parent, padding=10)
+        super().__init__(parent, padding=12)
         self.service = service
         self.patient_map = {}
         self.rows_by_id = {}
@@ -32,21 +34,25 @@ class AppointmentHistoryFrame(ttk.Frame):
     def _build_filters(self):
         filter_frame = ttk.LabelFrame(
             self,
-            text="Search & Filter Appointment History (Multi-Table JOIN + ORDER BY)",
-            padding=10,
+            text=" Filter & Search Appointments ",
+            padding=(14, 10),
         )
-        filter_frame.pack(fill="x", pady=(0, 8))
+        filter_frame.pack(fill="x", pady=(0, 10))
 
-        ttk.Label(filter_frame, text="Patient:").grid(row=0, column=0, sticky="w", padx=4, pady=4)
+        ttk.Label(filter_frame, text="Patient", style="Surface.TLabel").grid(
+            row=0, column=0, sticky="w", padx=6, pady=4
+        )
         self.patient_combo = ttk.Combobox(
             filter_frame,
             textvariable=self.patient_var,
             state="readonly",
             width=26,
         )
-        self.patient_combo.grid(row=0, column=1, sticky="ew", padx=4, pady=4)
+        self.patient_combo.grid(row=0, column=1, sticky="ew", padx=6, pady=4)
 
-        ttk.Label(filter_frame, text="Status:").grid(row=0, column=2, sticky="w", padx=4, pady=4)
+        ttk.Label(filter_frame, text="Status", style="Surface.TLabel").grid(
+            row=0, column=2, sticky="w", padx=6, pady=4
+        )
         self.status_combo = ttk.Combobox(
             filter_frame,
             textvariable=self.status_var,
@@ -54,9 +60,11 @@ class AppointmentHistoryFrame(ttk.Frame):
             state="readonly",
             width=16,
         )
-        self.status_combo.grid(row=0, column=3, sticky="ew", padx=4, pady=4)
+        self.status_combo.grid(row=0, column=3, sticky="ew", padx=6, pady=4)
 
-        ttk.Label(filter_frame, text="Sort By:").grid(row=0, column=4, sticky="w", padx=4, pady=4)
+        ttk.Label(filter_frame, text="Sort By", style="Surface.TLabel").grid(
+            row=0, column=4, sticky="w", padx=6, pady=4
+        )
         self.sort_combo = ttk.Combobox(
             filter_frame,
             textvariable=self.sort_var,
@@ -64,24 +72,31 @@ class AppointmentHistoryFrame(ttk.Frame):
             state="readonly",
             width=22,
         )
-        self.sort_combo.grid(row=0, column=5, sticky="ew", padx=4, pady=4)
+        self.sort_combo.grid(row=0, column=5, sticky="ew", padx=6, pady=4)
 
-        ttk.Label(filter_frame, text="Keyword:").grid(row=1, column=0, sticky="w", padx=4, pady=4)
+        ttk.Label(filter_frame, text="Keyword", style="Surface.TLabel").grid(
+            row=1, column=0, sticky="w", padx=6, pady=4
+        )
         keyword_entry = ttk.Entry(filter_frame, textvariable=self.search_var, width=32)
-        keyword_entry.grid(row=1, column=1, columnspan=3, sticky="ew", padx=4, pady=4)
+        keyword_entry.grid(row=1, column=1, columnspan=3, sticky="ew", padx=6, pady=4)
         keyword_entry.bind("<Return>", lambda event: self.refresh())
 
-        btn_frame = ttk.Frame(filter_frame)
-        btn_frame.grid(row=1, column=4, columnspan=2, sticky="e", padx=4, pady=4)
-        ttk.Button(btn_frame, text="Apply Filter", command=self.refresh).pack(side="left", padx=3)
-        ttk.Button(btn_frame, text="Reset", command=self.reset_filters).pack(side="left", padx=3)
+        btn_frame = ttk.Frame(filter_frame, style="Surface.TFrame")
+        btn_frame.grid(row=1, column=4, columnspan=2, sticky="e", padx=6, pady=4)
+        ttk.Button(
+            btn_frame,
+            text="Apply Filter",
+            style="Accent.TButton",
+            command=self.refresh,
+        ).pack(side="left", padx=(0, 6))
+        ttk.Button(btn_frame, text="Reset", command=self.reset_filters).pack(side="left")
 
         for col in (1, 3, 5):
             filter_frame.columnconfigure(col, weight=1)
 
     def _build_table(self):
         table_frame = ttk.Frame(self)
-        table_frame.pack(fill="both", expand=True, pady=(0, 8))
+        table_frame.pack(fill="both", expand=True, pady=(0, 10))
         table_frame.rowconfigure(0, weight=1)
         table_frame.columnconfigure(0, weight=1)
 
@@ -106,8 +121,8 @@ class AppointmentHistoryFrame(ttk.Frame):
             "staff": "Staff",
             "service": "Service",
             "fee": "Fee",
-            "follow_up": "Follow-Up?",
-            "previous_id": "Prev Apt ID",
+            "follow_up": "Follow-Up",
+            "previous_id": "Prev Apt",
         }
 
         self.tree = ttk.Treeview(
@@ -118,8 +133,11 @@ class AppointmentHistoryFrame(ttk.Frame):
         )
         for col in columns:
             self.tree.heading(col, text=headings[col])
-            width = 160 if col in ("patient", "staff", "service") else 105
+            width = 165 if col in ("patient", "staff", "service") else 100
             self.tree.column(col, width=width, minwidth=80, anchor="center")
+
+        self.tree.tag_configure("odd", background=PALETTE["surface_alt"])
+        self.tree.tag_configure("even", background=PALETTE["surface"])
 
         v_scroll = ttk.Scrollbar(table_frame, orient="vertical", command=self.tree.yview)
         h_scroll = ttk.Scrollbar(table_frame, orient="horizontal", command=self.tree.xview)
@@ -134,16 +152,28 @@ class AppointmentHistoryFrame(ttk.Frame):
     def _build_detail_panel(self):
         detail_frame = ttk.LabelFrame(
             self,
-            text="Selected Appointment Record (Reason, Outcome & Administrative Notes)",
-            padding=8,
+            text=" Appointment Record Notes ",
+            padding=(12, 8),
         )
         detail_frame.pack(fill="x", pady=(0, 4))
 
-        self.detail_text = tk.Text(detail_frame, height=5, wrap="word", state="disabled")
+        self.detail_text = tk.Text(
+            detail_frame,
+            height=5,
+            wrap="word",
+            state="disabled",
+            bg=PALETTE["surface_alt"],
+            fg=PALETTE["text"],
+            font=(FONT_FAMILY, 10),
+            relief="flat",
+            padx=10,
+            pady=8,
+            highlightthickness=0,
+        )
         self.detail_text.pack(fill="x", expand=True)
 
-        ttk.Label(self, textvariable=self.count_var, anchor="w", foreground="#444444").pack(
-            fill="x"
+        ttk.Label(self, textvariable=self.count_var, anchor="w", style="Muted.TLabel").pack(
+            fill="x", pady=(2, 0)
         )
 
     def reset_filters(self):
@@ -169,7 +199,7 @@ class AppointmentHistoryFrame(ttk.Frame):
         for item in self.tree.get_children():
             self.tree.delete(item)
         self.rows_by_id.clear()
-        self._set_detail_text("Select an appointment above to inspect outcome and notes.")
+        self._set_detail_text("Select an appointment row to view outcome and administrative notes.")
 
         try:
             selected_patient_id = self.patient_map.get(self.patient_var.get())
@@ -181,13 +211,15 @@ class AppointmentHistoryFrame(ttk.Frame):
                 sort_by=sort_key,
             )
 
-            for row in rows:
+            for index, row in enumerate(rows):
                 aid = row["appointment_id"]
                 self.rows_by_id[aid] = row
+                tag = "odd" if index % 2 else "even"
                 self.tree.insert(
                     "",
                     "end",
                     iid=aid,
+                    tags=(tag,),
                     values=(
                         aid,
                         row["appointment_date"],
@@ -202,7 +234,7 @@ class AppointmentHistoryFrame(ttk.Frame):
                     ),
                 )
 
-            self.count_var.set(f"Appointment History: showing {len(rows)} matching record(s).")
+            self.count_var.set(f"Appointment History: {len(rows)} matching record(s).")
         except Exception as error:
             messagebox.showerror("Error", f"Could not load appointment history:\n{error}")
 
@@ -214,13 +246,13 @@ class AppointmentHistoryFrame(ttk.Frame):
         if not row:
             return
         details = (
-            f"Appointment: {row['appointment_id']} | Date/Time: {row['appointment_date']} {row['appointment_time']} | Status: {row['status']}\n"
-            f"Reason for Visit: {row['reason_for_visit']}\n"
+            f"Appointment {row['appointment_id']}  •  {row['appointment_date']} {row['appointment_time']}  •  {row['status']}\n"
+            f"Reason: {row['reason_for_visit']}\n"
             f"Outcome: {row['outcome'] or 'Not recorded'}\n"
-            f"Administrative Notes: {row['administrative_notes'] or 'None'}\n"
-            f"Follow-up Required: {'Yes' if row['follow_up_required'] else 'No'} | "
-            f"Previous Appointment: {row['previous_appointment_id'] or 'None'} | "
-            f"Next Appointment: {row['next_appointment_date'] or 'None'}"
+            f"Admin Notes: {row['administrative_notes'] or 'None'}\n"
+            f"Follow-up Required: {'Yes' if row['follow_up_required'] else 'No'}  |  "
+            f"Previous: {row['previous_appointment_id'] or 'None'}  |  "
+            f"Next Date: {row['next_appointment_date'] or 'None'}"
         )
         self._set_detail_text(details)
 
@@ -232,10 +264,10 @@ class AppointmentHistoryFrame(ttk.Frame):
 
 
 class ReportsSummaryFrame(ttk.Frame):
-    """Clinic-wide aggregate KPIs and GROUP BY / HAVING summary tables."""
+    """Minimalist clinic-wide aggregate KPIs and GROUP BY / HAVING summary views."""
 
     def __init__(self, parent, service):
-        super().__init__(parent, padding=10)
+        super().__init__(parent, padding=12)
         self.service = service
         self.min_staff_apts_var = tk.IntVar(value=0)
         self.min_service_apts_var = tk.IntVar(value=0)
@@ -248,20 +280,20 @@ class ReportsSummaryFrame(ttk.Frame):
     def _build_kpis(self):
         top = ttk.LabelFrame(
             self,
-            text="Clinic Summary Metrics (SQL Aggregate Queries: COUNT, SUM, AVG, MIN, MAX)",
-            padding=10,
+            text=" Clinic Overview ",
+            padding=(12, 10),
         )
-        top.pack(fill="x", pady=(0, 8))
+        top.pack(fill="x", pady=(0, 10))
 
         fields = [
-            ("total_patients", "Total Patients"),
+            ("total_patients", "Patients"),
             ("active_staff", "Active Staff"),
             ("active_services", "Active Services"),
-            ("total_appointments", "Total Appointments"),
+            ("total_appointments", "Appointments"),
             ("completed_appointments", "Completed"),
             ("upcoming_appointments", "Upcoming"),
             ("missed_or_cancelled", "Cancelled / No-show"),
-            ("follow_ups_required", "Follow-ups Flagged"),
+            ("follow_ups_required", "Follow-ups"),
             ("completed_revenue", "Completed Revenue"),
             ("avg_booked_fee", "Avg Service Fee"),
             ("min_booked_fee", "Min Service Fee"),
@@ -271,15 +303,41 @@ class ReportsSummaryFrame(ttk.Frame):
         for idx, (key, title) in enumerate(fields):
             var = tk.StringVar(value="0")
             self.kpi_vars[key] = var
-            card = ttk.Frame(top, padding=6, relief="groove")
+            card = tk.Frame(
+                top,
+                bg=PALETTE["surface_alt"],
+                highlightbackground=PALETTE["border"],
+                highlightthickness=1,
+                padx=12,
+                pady=8,
+            )
             card.grid(row=idx // 4, column=idx % 4, sticky="ew", padx=5, pady=4)
-            ttk.Label(card, text=title, font=("Arial", 9)).pack(anchor="w")
-            ttk.Label(card, textvariable=var, font=("Arial", 13, "bold")).pack(anchor="w")
+
+            tk.Label(
+                card,
+                text=title.upper(),
+                bg=PALETTE["surface_alt"],
+                fg=PALETTE["muted"],
+                font=(FONT_FAMILY, 8, "bold"),
+            ).pack(anchor="w")
+
+            val_color = PALETTE["accent"] if key == "completed_revenue" else PALETTE["text"]
+            tk.Label(
+                card,
+                textvariable=var,
+                bg=PALETTE["surface_alt"],
+                fg=val_color,
+                font=(FONT_FAMILY, 14, "bold"),
+            ).pack(anchor="w", pady=(2, 0))
+
             top.columnconfigure(idx % 4, weight=1)
 
-        ttk.Button(top, text="Refresh All Summaries", command=self.refresh).grid(
-            row=3, column=0, columnspan=4, sticky="e", padx=5, pady=(6, 0)
-        )
+        ttk.Button(
+            top,
+            text="Refresh Summaries",
+            style="Accent.TButton",
+            command=self.refresh,
+        ).grid(row=3, column=0, columnspan=4, sticky="e", padx=5, pady=(8, 0))
 
     def _build_summary_tables(self):
         container = ttk.Frame(self)
@@ -289,17 +347,16 @@ class ReportsSummaryFrame(ttk.Frame):
         container.rowconfigure(0, weight=1)
         container.rowconfigure(1, weight=1)
 
-        # 1. Staff Workload (GROUP BY + HAVING)
         staff_box = ttk.LabelFrame(
             container,
-            text="Staff Workload & Revenue (GROUP BY staff_id + HAVING)",
-            padding=8,
+            text=" Staff Workload & Revenue ",
+            padding=10,
         )
-        staff_box.grid(row=0, column=0, sticky="nsew", padx=(0, 5), pady=(0, 5))
+        staff_box.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=(0, 6))
 
-        staff_ctrl = ttk.Frame(staff_box)
-        staff_ctrl.pack(fill="x", pady=(0, 4))
-        ttk.Label(staff_ctrl, text="HAVING Total Appointments >=").pack(side="left")
+        staff_ctrl = ttk.Frame(staff_box, style="Surface.TFrame")
+        staff_ctrl.pack(fill="x", pady=(0, 6))
+        ttk.Label(staff_ctrl, text="Min Appointments:", style="SurfaceMuted.TLabel").pack(side="left")
         ttk.Spinbox(
             staff_ctrl,
             from_=0,
@@ -307,8 +364,8 @@ class ReportsSummaryFrame(ttk.Frame):
             textvariable=self.min_staff_apts_var,
             width=6,
             command=self.refresh,
-        ).pack(side="left", padx=6)
-        ttk.Button(staff_ctrl, text="Filter", command=self.refresh).pack(side="left")
+        ).pack(side="left", padx=8)
+        ttk.Button(staff_ctrl, text="Apply", command=self.refresh).pack(side="left")
 
         self.staff_tree = self._create_tree(
             staff_box,
@@ -316,23 +373,22 @@ class ReportsSummaryFrame(ttk.Frame):
             headings={
                 "staff_id": "Staff ID",
                 "staff_name": "Staff Name",
-                "total_appointments": "Total Apts",
+                "total_appointments": "Total",
                 "completed_count": "Completed",
                 "completed_revenue": "Revenue",
             },
         )
 
-        # 2. Service Utilisation (GROUP BY + HAVING)
         svc_box = ttk.LabelFrame(
             container,
-            text="Service Utilisation & Revenue (GROUP BY service_id + HAVING)",
-            padding=8,
+            text=" Service Utilisation & Revenue ",
+            padding=10,
         )
-        svc_box.grid(row=0, column=1, sticky="nsew", padx=(5, 0), pady=(0, 5))
+        svc_box.grid(row=0, column=1, sticky="nsew", padx=(6, 0), pady=(0, 6))
 
-        svc_ctrl = ttk.Frame(svc_box)
-        svc_ctrl.pack(fill="x", pady=(0, 4))
-        ttk.Label(svc_ctrl, text="HAVING Total Bookings >=").pack(side="left")
+        svc_ctrl = ttk.Frame(svc_box, style="Surface.TFrame")
+        svc_ctrl.pack(fill="x", pady=(0, 6))
+        ttk.Label(svc_ctrl, text="Min Bookings:", style="SurfaceMuted.TLabel").pack(side="left")
         ttk.Spinbox(
             svc_ctrl,
             from_=0,
@@ -340,8 +396,8 @@ class ReportsSummaryFrame(ttk.Frame):
             textvariable=self.min_service_apts_var,
             width=6,
             command=self.refresh,
-        ).pack(side="left", padx=6)
-        ttk.Button(svc_ctrl, text="Filter", command=self.refresh).pack(side="left")
+        ).pack(side="left", padx=8)
+        ttk.Button(svc_ctrl, text="Apply", command=self.refresh).pack(side="left")
 
         self.service_tree = self._create_tree(
             svc_box,
@@ -356,21 +412,20 @@ class ReportsSummaryFrame(ttk.Frame):
             },
         )
 
-        # 3. Appointment Status Breakdown (GROUP BY status)
         status_box = ttk.LabelFrame(
             container,
-            text="Appointment Status Distribution (GROUP BY status)",
-            padding=8,
+            text=" Appointment Status Breakdown ",
+            padding=10,
         )
-        status_box.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(5, 0))
+        status_box.grid(row=1, column=0, columnspan=2, sticky="nsew", pady=(6, 0))
 
         self.status_tree = self._create_tree(
             status_box,
             columns=("status", "count", "total_fee_value"),
             headings={
-                "status": "Appointment Status",
-                "count": "Count",
-                "total_fee_value": "Total Associated Service Value",
+                "status": "Status",
+                "count": "Appointments",
+                "total_fee_value": "Associated Service Value",
             },
             height=5,
         )
@@ -381,6 +436,8 @@ class ReportsSummaryFrame(ttk.Frame):
         for col in columns:
             tree.heading(col, text=headings[col])
             tree.column(col, width=120, minwidth=80, anchor="center")
+        tree.tag_configure("odd", background=PALETTE["surface_alt"])
+        tree.tag_configure("even", background=PALETTE["surface"])
         scroll = ttk.Scrollbar(parent, orient="vertical", command=tree.yview)
         tree.configure(yscrollcommand=scroll.set)
         tree.pack(side="left", fill="both", expand=True)
@@ -403,10 +460,11 @@ class ReportsSummaryFrame(ttk.Frame):
                     var.set(str(int(val)))
 
             self._clear_tree(self.staff_tree)
-            for row in self.service.get_staff_workload_summary(self.min_staff_apts_var.get()):
+            for idx, row in enumerate(self.service.get_staff_workload_summary(self.min_staff_apts_var.get())):
                 self.staff_tree.insert(
                     "",
                     "end",
+                    tags=("odd" if idx % 2 else "even",),
                     values=(
                         row["staff_id"],
                         row["staff_name"],
@@ -417,12 +475,13 @@ class ReportsSummaryFrame(ttk.Frame):
                 )
 
             self._clear_tree(self.service_tree)
-            for row in self.service.get_service_utilisation_summary(
-                self.min_service_apts_var.get()
+            for idx, row in enumerate(
+                self.service.get_service_utilisation_summary(self.min_service_apts_var.get())
             ):
                 self.service_tree.insert(
                     "",
                     "end",
+                    tags=("odd" if idx % 2 else "even",),
                     values=(
                         row["service_id"],
                         row["service_name"],
@@ -434,10 +493,11 @@ class ReportsSummaryFrame(ttk.Frame):
                 )
 
             self._clear_tree(self.status_tree)
-            for row in self.service.get_status_breakdown():
+            for idx, row in enumerate(self.service.get_status_breakdown()):
                 self.status_tree.insert(
                     "",
                     "end",
+                    tags=("odd" if idx % 2 else "even",),
                     values=(
                         row["status"],
                         row["count"],

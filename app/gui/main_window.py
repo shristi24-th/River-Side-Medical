@@ -3,6 +3,7 @@ from tkinter import ttk
 
 from app.gui.crud_frame import CRUDFrame
 from app.gui.reports_frame import AppointmentHistoryFrame, ReportsSummaryFrame
+from app.gui.theme import apply_minimal_theme, PALETTE, FONT_FAMILY
 
 
 class HealthcareApp(tk.Tk):
@@ -15,58 +16,65 @@ class HealthcareApp(tk.Tk):
         self.current_user = current_user
         self.tabs = {}
 
-        self.title("Riverside Medical Centre - Healthcare Management System")
+        self.title("Riverside Medical Centre — Healthcare Management")
         self.geometry("1280x820")
         self.minsize(980, 640)
 
-        header = ttk.Frame(self, padding=12)
+        apply_minimal_theme(self)
+
+        # Clean top header bar
+        header = ttk.Frame(self, style="Surface.TFrame", padding=(20, 14))
         header.pack(fill="x")
 
+        left_header = ttk.Frame(header, style="Surface.TFrame")
+        left_header.pack(side="left")
+
         ttk.Label(
-            header,
-            text="Riverside Medical Centre — Healthcare Management System",
-            font=("Arial", 18, "bold")
-        ).pack(side="left")
+            left_header,
+            text="Riverside Medical Centre",
+            style="Title.TLabel",
+        ).pack(anchor="w")
+
+        ttk.Label(
+            left_header,
+            text="Patient, Staff, Appointment & Clinical Record Management",
+            style="SurfaceMuted.TLabel",
+        ).pack(anchor="w", pady=(1, 0))
 
         if current_user is not None:
-            user_label = (
-                f"Signed in as: {current_user.first_name} "
-                f"{current_user.last_name} ({current_user.username})"
-            )
-            ttk.Label(
+            user_badge = tk.Label(
                 header,
-                text=user_label,
-                font=("Arial", 10),
-                foreground="#333333"
-            ).pack(side="right", padx=(0, 8))
+                text=f"  {current_user.first_name} {current_user.last_name} (@{current_user.username})  ",
+                bg=PALETTE["table_header"],
+                fg=PALETTE["text"],
+                font=(FONT_FAMILY, 9),
+                padx=8,
+                pady=4,
+            )
+            user_badge.pack(side="right", anchor="center")
 
-        self.notebook = ttk.Notebook(self)
-        self.notebook.pack(
-            fill="both",
-            expand=True,
-            padx=10,
-            pady=10
-        )
+        # Hairline divider under header
+        tk.Frame(self, height=1, bg=PALETTE["border"]).pack(fill="x")
 
-        # CRUD tabs
+        # Main workspace
+        body = ttk.Frame(self, padding=(14, 12, 14, 10))
+        body.pack(fill="both", expand=True)
+
+        self.notebook = ttk.Notebook(body)
+        self.notebook.pack(fill="both", expand=True)
+
         for entity_name in service.daos:
             if entity_name == "User Admin":
                 continue
 
-            frame = CRUDFrame(
-                self.notebook,
-                service,
-                entity_name
-            )
+            frame = CRUDFrame(self.notebook, service, entity_name)
             self.notebook.add(frame, text=entity_name)
             self.tabs[str(frame)] = frame
 
-        # Appointment History & Search tab
         history_frame = AppointmentHistoryFrame(self.notebook, service)
         self.notebook.add(history_frame, text="Appointment History")
         self.tabs[str(history_frame)] = history_frame
 
-        # Clinic Summaries & Reports tab
         reports_frame = ReportsSummaryFrame(self.notebook, service)
         self.notebook.add(reports_frame, text="Summaries & Reports")
         self.tabs[str(reports_frame)] = reports_frame

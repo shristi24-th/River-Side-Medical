@@ -5,6 +5,7 @@ from datetime import date, datetime
 from tkcalendar import Calendar
 from sqlalchemy import Date, DateTime, Boolean, Float, Integer
 
+from app.gui.theme import PALETTE
 from app.models.models import (
     Patient,
     Staff,
@@ -19,7 +20,7 @@ from app.models.models import (
 class DatePicker(ttk.Frame):
 
     def __init__(self, master=None, width=26, allow_empty=False):
-        super().__init__(master)
+        super().__init__(master, style="Surface.TFrame")
 
         self.allow_empty = allow_empty
         self._date = None if allow_empty else date.today()
@@ -40,8 +41,8 @@ class DatePicker(ttk.Frame):
 
         self._button = ttk.Button(
             self,
-            text="📅",
-            width=3,
+            text="Cal",
+            width=4,
             command=self.open_calendar
         )
         self._button.pack(side="left", padx=(4, 0))
@@ -279,10 +280,10 @@ class CRUDFrame(ttk.Frame):
 
         form = ttk.LabelFrame(
             self,
-            text=f"{self.entity_name} Information",
-            padding=10
+            text=f" {self.entity_name} Details ",
+            padding=(14, 12)
         )
-        form.pack(fill="x", pady=5)
+        form.pack(fill="x", pady=(4, 8))
 
         if self.is_bridge:
             fields = self.key_fields
@@ -303,13 +304,14 @@ class CRUDFrame(ttk.Frame):
 
             ttk.Label(
                 form,
-                text=label_text
+                text=label_text,
+                style="Surface.TLabel"
             ).grid(
                 row=row,
                 column=col,
                 sticky="w",
-                padx=5,
-                pady=6
+                padx=(6, 8),
+                pady=5
             )
 
             widget = self.create_field_widget(
@@ -514,32 +516,34 @@ class CRUDFrame(ttk.Frame):
         ttk.Button(
             button_frame,
             text="Create",
+            style="Accent.TButton",
             command=self.create_record
-        ).pack(side="left", padx=4)
+        ).pack(side="left", padx=(0, 6))
 
         ttk.Button(
             button_frame,
             text="Update",
             command=self.update_record
-        ).pack(side="left", padx=4)
+        ).pack(side="left", padx=(0, 6))
 
         ttk.Button(
             button_frame,
             text="Delete",
+            style="Danger.TButton",
             command=self.delete_record
-        ).pack(side="left", padx=4)
+        ).pack(side="left", padx=(0, 6))
 
         ttk.Button(
             button_frame,
             text="Clear",
             command=self.clear_form
-        ).pack(side="left", padx=4)
+        ).pack(side="left", padx=(0, 6))
 
         ttk.Button(
             button_frame,
             text="Refresh",
             command=self.refresh
-        ).pack(side="left", padx=4)
+        ).pack(side="left", padx=(0, 6))
 
         search_frame = ttk.Frame(button_frame)
         search_frame.pack(side="right")
@@ -627,6 +631,9 @@ class CRUDFrame(ttk.Frame):
         v_scroll.grid(row=0, column=1, sticky="ns")
         h_scroll.grid(row=1, column=0, sticky="ew")
 
+        self.tree.tag_configure("odd", background=PALETTE["surface_alt"])
+        self.tree.tag_configure("even", background=PALETTE["surface"])
+
         self.tree.bind(
             "<<TreeviewSelect>>",
             self.on_select
@@ -637,8 +644,8 @@ class CRUDFrame(ttk.Frame):
             self,
             textvariable=self.status_var,
             anchor="w",
-            foreground="#444444"
-        ).pack(fill="x", pady=(0, 2))
+            style="Muted.TLabel"
+        ).pack(fill="x", pady=(2, 0))
 
     # -------------------------------------------------
     # CONVERT FORM DATA
@@ -904,7 +911,8 @@ class CRUDFrame(ttk.Frame):
                         continue
 
                     item_id = str(len(self.row_keys))
-                    self.tree.insert("", "end", iid=item_id, values=values)
+                    tag = "odd" if len(self.row_keys) % 2 else "even"
+                    self.tree.insert("", "end", iid=item_id, values=values, tags=(tag,))
                     self.row_keys[item_id] = key
             else:
                 records = self.service.search_entities(self.entity_name, query)
@@ -915,7 +923,8 @@ class CRUDFrame(ttk.Frame):
                     )
                     key = getattr(record, self.primary_keys[0])
                     item_id = str(index)
-                    self.tree.insert("", "end", iid=item_id, values=values)
+                    tag = "odd" if index % 2 else "even"
+                    self.tree.insert("", "end", iid=item_id, values=values, tags=(tag,))
                     self.row_keys[item_id] = key
 
             self.status_var.set(
