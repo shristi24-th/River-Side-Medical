@@ -4,6 +4,8 @@ from tkinter import ttk, messagebox
 
 from app.gui.main_window import HealthcareApp
 from app.serviceimpl.auth_service_impl import AuthService
+from app.daoimpl.dashboard_dao_impl import DashboardDAOImpl
+from app.serviceimpl.dashboard_service_impl import DashboardServiceImpl
 
 
 class LoginWindow(tk.Tk):
@@ -15,6 +17,15 @@ class LoginWindow(tk.Tk):
 
         self.auth_service = AuthService(
             healthcare_service.daos["User Admin"]
+        )
+
+        # Create Dashboard service
+        dashboard_dao = DashboardDAOImpl(
+            healthcare_service.daos["Patients"].sf
+        )
+
+        self.dashboard_service = DashboardServiceImpl(
+            dashboard_dao
         )
 
         self.title("Healthcare Management - Login")
@@ -96,7 +107,10 @@ class LoginWindow(tk.Tk):
 
             self.destroy()
 
-            app = HealthcareApp(self.healthcare_service)
+            app = HealthcareApp(
+                self.healthcare_service,
+                self.dashboard_service
+            )
             app.mainloop()
 
         except Exception as error:

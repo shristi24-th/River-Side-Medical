@@ -9,3 +9,9 @@ app/utils/__pycache__/
 app/utils/__pycache__/*
 app/serviceimpl/__pycache__/
 app/serviceimpl/__pycache__/*
+app/daoimpl/__pycache__/
+app/daoimpl/__pycache__/*
+app/service/__pycache__/
+app/service/__pycache__/*
+app/dao/__pycache__/
+app/dao/__pycache__/*
