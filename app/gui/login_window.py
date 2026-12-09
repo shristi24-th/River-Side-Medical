@@ -96,7 +96,7 @@ class LoginWindow(tk.Tk):
 
             self.destroy()
 
-            app = HealthcareApp(self.healthcare_service)
+            app = HealthcareApp(self.healthcare_service, current_user=user)
             app.mainloop()
 
         except Exception as error:

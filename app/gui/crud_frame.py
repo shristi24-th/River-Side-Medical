@@ -247,10 +247,13 @@ class CRUDFrame(ttk.Frame):
         self.row_keys = {}
 
         self.selected_key = None
+        self.search_var = tk.StringVar()
+        self.status_var = tk.StringVar(value="")
 
         self.build_form()
         self.build_buttons()
         self.build_table()
+        self.build_status_bar()
         self.refresh()
 
     # -------------------------------------------------
@@ -365,6 +368,47 @@ class CRUDFrame(ttk.Frame):
                 width=28
             )
 
+            return combo
+
+        # Constrained gender dropdown
+        if field == "gender":
+            return ttk.Combobox(
+                parent,
+                values=["", "MALE", "FEMALE"],
+                state="readonly",
+                width=28
+            )
+
+        # Appointment status dropdown
+        if self.entity_name == "Appointments" and field == "status":
+            combo = ttk.Combobox(
+                parent,
+                values=[
+                    "Scheduled",
+                    "Confirmed",
+                    "Completed",
+                    "Cancelled",
+                    "No-show",
+                ],
+                state="readonly",
+                width=28
+            )
+            combo.set("Scheduled")
+            return combo
+
+        # Appointment time slot combobox (supports picking or typing HH:MM)
+        if self.entity_name == "Appointments" and field == "appointment_time":
+            slots = [
+                f"{hour:02d}:{minute:02d}"
+                for hour in range(8, 18)
+                for minute in (0, 30)
+            ]
+            combo = ttk.Combobox(
+                parent,
+                values=slots,
+                width=28
+            )
+            combo.set("09:00")
             return combo
 
         # Optional calendar picker for the next appointment date.
@@ -497,6 +541,34 @@ class CRUDFrame(ttk.Frame):
             command=self.refresh
         ).pack(side="left", padx=4)
 
+        search_frame = ttk.Frame(button_frame)
+        search_frame.pack(side="right")
+
+        ttk.Label(search_frame, text="Search:").pack(side="left", padx=(0, 4))
+        search_entry = ttk.Entry(
+            search_frame,
+            textvariable=self.search_var,
+            width=24
+        )
+        search_entry.pack(side="left", padx=(0, 4))
+        search_entry.bind("<Return>", lambda event: self.refresh())
+
+        ttk.Button(
+            search_frame,
+            text="Find",
+            command=self.refresh
+        ).pack(side="left", padx=2)
+
+        ttk.Button(
+            search_frame,
+            text="Reset",
+            command=self.reset_search
+        ).pack(side="left", padx=2)
+
+    def reset_search(self):
+        self.search_var.set("")
+        self.refresh()
+
     # -------------------------------------------------
     # TABLE
     # -------------------------------------------------
@@ -505,6 +577,8 @@ class CRUDFrame(ttk.Frame):
 
         table_frame = ttk.Frame(self)
         table_frame.pack(fill="both", expand=True, pady=8)
+        table_frame.rowconfigure(0, weight=1)
+        table_frame.columnconfigure(0, weight=1)
 
         if self.is_bridge:
             display_columns = self.key_fields
@@ -515,7 +589,7 @@ class CRUDFrame(ttk.Frame):
             table_frame,
             columns=display_columns,
             show="headings",
-            height=15
+            height=13
         )
 
         for field in display_columns:
@@ -531,28 +605,40 @@ class CRUDFrame(ttk.Frame):
                     heading = "Service Name"
 
             self.tree.heading(field, text=heading)
-            self.tree.column(field, width=160, anchor="center")
+            self.tree.column(field, width=145, minwidth=95, anchor="center")
 
-        scrollbar = ttk.Scrollbar(
+        v_scroll = ttk.Scrollbar(
             table_frame,
             orient="vertical",
             command=self.tree.yview
         )
-
-        self.tree.configure(yscrollcommand=scrollbar.set)
-
-        self.tree.pack(
-            side="left",
-            fill="both",
-            expand=True
+        h_scroll = ttk.Scrollbar(
+            table_frame,
+            orient="horizontal",
+            command=self.tree.xview
         )
 
-        scrollbar.pack(side="right", fill="y")
+        self.tree.configure(
+            yscrollcommand=v_scroll.set,
+            xscrollcommand=h_scroll.set
+        )
+
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        v_scroll.grid(row=0, column=1, sticky="ns")
+        h_scroll.grid(row=1, column=0, sticky="ew")
 
         self.tree.bind(
             "<<TreeviewSelect>>",
             self.on_select
         )
+
+    def build_status_bar(self):
+        ttk.Label(
+            self,
+            textvariable=self.status_var,
+            anchor="w",
+            foreground="#444444"
+        ).pack(fill="x", pady=(0, 2))
 
     # -------------------------------------------------
     # CONVERT FORM DATA
@@ -566,15 +652,30 @@ class CRUDFrame(ttk.Frame):
 
             column = self.field_columns[field]
 
-            if self.is_bridge:
-                selected_label = widget.get()
+            if field in self.dropdown_maps:
+                selected_label = widget.get().strip()
 
                 if not selected_label:
-                    raise ValueError(
-                        f"{self.field_label(field)} is required."
-                    )
+                    if self.is_bridge or self.is_required(column):
+                        raise ValueError(
+                            f"{self.field_label(field)} is required."
+                        )
+                    if (
+                        column.default is not None
+                        or column.server_default is not None
+                    ):
+                        continue
+                    data[field] = None
+                    continue
 
-                data[field] = self.dropdown_maps[field][selected_label]
+                if selected_label in self.dropdown_maps[field]:
+                    data[field] = self.dropdown_maps[field][selected_label]
+                elif selected_label in self.dropdown_maps[field].values():
+                    data[field] = selected_label
+                else:
+                    raise ValueError(
+                        f"Invalid selection for {self.field_label(field)}."
+                    )
                 continue
 
             raw_value = widget.get().strip()
@@ -756,7 +857,16 @@ class CRUDFrame(ttk.Frame):
     # REFRESH TABLE
     # -------------------------------------------------
 
+    def refresh_dropdowns(self):
+
+        for field in list(self.dropdown_maps.keys()):
+            options = self.get_dropdown_options(field)
+            self.dropdown_maps[field] = options
+            self.entries[field]["values"] = list(options.keys())
+
     def refresh(self):
+
+        self.refresh_dropdowns()
 
         for item in self.tree.get_children():
             self.tree.delete(item)
@@ -764,77 +874,56 @@ class CRUDFrame(ttk.Frame):
         self.row_keys.clear()
 
         try:
-            records = self.service.get_all(self.entity_name)
+            query = self.search_var.get().strip()
 
-            for index, record in enumerate(records):
+            if self.is_bridge:
+                rows = self.service.get_bridge_rows(self.entity_name)
+                q_lower = query.lower()
 
-                if self.is_bridge:
-
+                for row in rows:
+                    staff_name = " ".join(
+                        filter(
+                            None,
+                            [row["first_name"], row["middle_name"], row["last_name"]]
+                        )
+                    )
                     if self.entity_name == "Staff Roles":
-                        staff = self.service.get_by_id(
-                            "Staff",
-                            record.staff_id
-                        )
-                        role = self.service.get_by_id(
-                            "Roles",
-                            record.role_id
-                        )
-
-                        staff_name = self.full_name(staff)
-                        role_name = role.role_name if role else "Unknown"
-
-                        values = (staff_name, role_name)
-
+                        values = (staff_name, row["role_name"])
                         key = {
-                            "staff_id": record.staff_id,
-                            "role_id": record.role_id
+                            "staff_id": row["staff_id"],
+                            "role_id": row["role_id"]
                         }
-
                     else:
-                        service = self.service.get_by_id(
-                            "Services",
-                            record.service_id
-                        )
-                        staff = self.service.get_by_id(
-                            "Staff",
-                            record.staff_id
-                        )
-
-                        service_name = (
-                            service.name if service else "Unknown"
-                        )
-                        staff_name = self.full_name(staff)
-
-                        values = (service_name, staff_name)
-
+                        values = (row["service_name"], staff_name)
                         key = {
-                            "service_id": record.service_id,
-                            "staff_id": record.staff_id
+                            "service_id": row["service_id"],
+                            "staff_id": row["staff_id"]
                         }
 
-                else:
+                    if q_lower and not any(q_lower in str(v).lower() for v in values):
+                        continue
+
+                    item_id = str(len(self.row_keys))
+                    self.tree.insert("", "end", iid=item_id, values=values)
+                    self.row_keys[item_id] = key
+            else:
+                records = self.service.search_entities(self.entity_name, query)
+                for index, record in enumerate(records):
                     values = tuple(
                         getattr(record, column.name)
                         for column in self.columns
                     )
+                    key = getattr(record, self.primary_keys[0])
+                    item_id = str(index)
+                    self.tree.insert("", "end", iid=item_id, values=values)
+                    self.row_keys[item_id] = key
 
-                    key = getattr(
-                        record,
-                        self.primary_keys[0]
-                    )
-
-                item_id = str(index)
-
-                self.tree.insert(
-                    "",
-                    "end",
-                    iid=item_id,
-                    values=values
-                )
-
-                self.row_keys[item_id] = key
+            self.status_var.set(
+                f"{self.entity_name}: showing {len(self.row_keys)} record(s)."
+            )
 
         except Exception as error:
+            self.status_var.set(f"Error loading {self.entity_name}.")
             messagebox.showerror(
                 "Error",
                 f"Could not load records:\n{error}"
@@ -904,6 +993,14 @@ class CRUDFrame(ttk.Frame):
                 # Blank values clear optional pickers, reset required ones.
                 widget.set_date(value)
 
+            elif field in self.dropdown_maps:
+                matched_label = "" if value is None else str(value)
+                for label, record_id in self.dropdown_maps[field].items():
+                    if record_id == value:
+                        matched_label = label
+                        break
+                widget.set(matched_label)
+
             elif isinstance(widget, ttk.Combobox):
                 if isinstance(self.field_columns[field].type, Boolean):
                     widget.set(
@@ -926,13 +1023,18 @@ class CRUDFrame(ttk.Frame):
 
         self.selected_key = None
 
-        for widget in self.entries.values():
+        for field, widget in self.entries.items():
 
             if isinstance(widget, DatePicker):
                 widget.reset()
 
             elif isinstance(widget, ttk.Combobox):
-                widget.set("")
+                if self.entity_name == "Appointments" and field == "status":
+                    widget.set("Scheduled")
+                elif self.entity_name == "Appointments" and field == "appointment_time":
+                    widget.set("09:00")
+                else:
+                    widget.set("")
 
             else:
                 widget.delete(0, "end")

@@ -1,5 +1,5 @@
 
-from sqlalchemy import select, and_
+from sqlalchemy import select, and_, or_
 
 from app.daoimpl.base_dao_impl import BaseDAOImpl
 
@@ -41,12 +41,54 @@ class PatientDAOImpl(BaseDAOImpl):
     def __init__(self, sf):
         super().__init__(sf, Patient, "patient_id")
 
+    def search(self, query: str):
+        pattern = f"%{query.strip()}%"
+
+        def op(session):
+            statement = (
+                select(Patient)
+                .where(
+                    or_(
+                        Patient.patient_id.ilike(pattern),
+                        Patient.first_name.ilike(pattern),
+                        Patient.last_name.ilike(pattern),
+                        Patient.phone.ilike(pattern),
+                        Patient.email.ilike(pattern),
+                    )
+                )
+                .order_by(Patient.last_name, Patient.first_name)
+            )
+            return session.scalars(statement).all()
+
+        return self._run("read", op)
+
 
 # STAFF DAO
 class StaffDAOImpl(BaseDAOImpl):
 
     def __init__(self, sf):
         super().__init__(sf, Staff, "staff_id")
+
+    def search(self, query: str):
+        pattern = f"%{query.strip()}%"
+
+        def op(session):
+            statement = (
+                select(Staff)
+                .where(
+                    or_(
+                        Staff.staff_id.ilike(pattern),
+                        Staff.first_name.ilike(pattern),
+                        Staff.last_name.ilike(pattern),
+                        Staff.phone.ilike(pattern),
+                        Staff.email.ilike(pattern),
+                    )
+                )
+                .order_by(Staff.last_name, Staff.first_name)
+            )
+            return session.scalars(statement).all()
+
+        return self._run("read", op)
 
 
 # SERVICE DAO
@@ -55,12 +97,72 @@ class ServiceDAOImpl(BaseDAOImpl):
     def __init__(self, sf):
         super().__init__(sf, Service, "service_id")
 
+    def search(self, query: str):
+        pattern = f"%{query.strip()}%"
+
+        def op(session):
+            statement = (
+                select(Service)
+                .where(
+                    or_(
+                        Service.service_id.ilike(pattern),
+                        Service.name.ilike(pattern),
+                        Service.description.ilike(pattern),
+                    )
+                )
+                .order_by(Service.service_id)
+            )
+            return session.scalars(statement).all()
+
+        return self._run("read", op)
+
 
 # APPOINTMENT DAO
 class AppointmentDAOImpl(BaseDAOImpl):
 
     def __init__(self, sf):
         super().__init__(sf, Appointment, "appointment_id")
+
+    def find_conflicts(
+        self,
+        staff_id: str,
+        patient_id: str,
+        appointment_date,
+        appointment_time: str,
+        exclude_appointment_id: str | None = None,
+    ):
+        """Return active appointments colliding on staff or patient at the same date and time."""
+        def op(session):
+            statement = select(Appointment).where(
+                Appointment.appointment_date == appointment_date,
+                Appointment.appointment_time == appointment_time,
+                Appointment.status.notin_(("Cancelled", "No-show")),
+                or_(
+                    Appointment.staff_id == staff_id,
+                    Appointment.patient_id == patient_id,
+                ),
+            )
+            if exclude_appointment_id:
+                statement = statement.where(
+                    Appointment.appointment_id != exclude_appointment_id
+                )
+            return session.scalars(statement).all()
+
+        return self._run("read", op)
+
+    def get_by_patient(self, patient_id: str):
+        def op(session):
+            statement = (
+                select(Appointment)
+                .where(Appointment.patient_id == patient_id)
+                .order_by(
+                    Appointment.appointment_date.desc(),
+                    Appointment.appointment_time.desc(),
+                )
+            )
+            return session.scalars(statement).all()
+
+        return self._run("read", op)
 
 
 # ROLE DAO

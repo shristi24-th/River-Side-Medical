@@ -49,9 +49,9 @@ CREATE TABLE services (
     service_id VARCHAR(255) PRIMARY KEY,
     name VARCHAR(255) UNIQUE NOT NULL,
     description VARCHAR(255),
-    fee FLOAT NOT NULL,
+    fee FLOAT NOT NULL CHECK (fee >= 0),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-  	added_on NOT NULL DEFAULT CURRENT_TIMESTAMP
+    added_on NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -69,13 +69,15 @@ CREATE TABLE appointments (
     staff_id VARCHAR(255) NOT NULL,
     service_id VARCHAR(255) NOT NULL,
     appointment_date DATE NOT NULL,
+    appointment_time VARCHAR(5) NOT NULL DEFAULT '09:00',
     status VARCHAR(50) NOT NULL DEFAULT 'Scheduled',
     reason_for_visit TEXT NOT NULL,
     outcome TEXT,
+    administrative_notes TEXT,
     follow_up_required BOOLEAN NOT NULL DEFAULT FALSE,
     previous_appointment_id VARCHAR(255),
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  	next_appointment_date DATETIME,
+    next_appointment_date DATETIME,
 
     FOREIGN KEY (patient_id) REFERENCES patients(patient_id),
     FOREIGN KEY (staff_id) REFERENCES staffs(staff_id),
@@ -88,8 +90,17 @@ CREATE TABLE appointments (
         'Completed',
         'Cancelled',
         'No-show'
-    ))
+    )),
+    CHECK (appointment_time GLOB '[0-2][0-9]:[0-5][0-9]'),
+    CHECK (previous_appointment_id IS NULL OR previous_appointment_id != appointment_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_patients_name ON patients (last_name, first_name);
+CREATE INDEX IF NOT EXISTS idx_staffs_name ON staffs (last_name, first_name);
+CREATE INDEX IF NOT EXISTS idx_appointments_patient ON appointments (patient_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_staff_date_time ON appointments (staff_id, appointment_date, appointment_time);
+CREATE INDEX IF NOT EXISTS idx_appointments_service ON appointments (service_id);
+CREATE INDEX IF NOT EXISTS idx_appointments_date_status ON appointments (appointment_date, status);
 
 
 
@@ -205,50 +216,57 @@ VALUES
 
 INSERT INTO appointments
 (appointment_id, patient_id, staff_id, service_id,
- appointment_date, status, reason_for_visit, outcome,
- follow_up_required, previous_appointment_id, next_appointment_date)
+ appointment_date, appointment_time, status, reason_for_visit, outcome,
+ administrative_notes, follow_up_required, previous_appointment_id, next_appointment_date)
 VALUES
 
 ('APT001', 'PAT001', 'STF001', 'SER002',
- '2026-11-20', 'Completed',
+ '2026-11-20', '09:00', 'Completed',
  'Chest pain and occasional shortness of breath',
  'Referred for further cardiovascular examination',
+ 'ECG printout filed; patient advised to fast before follow-up.',
  TRUE, NULL, '2026-12-10'),
 
 ('APT002', 'PAT002', 'STF002', 'SER003',
- '2026-11-22', 'Completed',
+ '2026-11-22', '10:30', 'Completed',
  'Persistent skin irritation and rash',
  'Diagnosed with mild dermatitis',
+ 'Topical cream leaflet provided at reception.',
  FALSE, NULL, NULL),
 
 ('APT003', 'PAT003', 'STF003', 'SER004',
- '2026-12-08', 'Scheduled',
+ '2026-12-08', '11:00', 'Scheduled',
  'Frequent headaches and dizziness',
  NULL,
+ 'Patient requested morning slot.',
  FALSE, NULL, NULL),
 
 ('APT004', 'PAT004', 'STF004', 'SER005',
- '2026-12-09', 'Confirmed',
+ '2026-12-09', '13:30', 'Confirmed',
  'Routine nursing assessment',
  NULL,
+ 'SMS reminder confirmed.',
  FALSE, NULL, NULL),
 
 ('APT005', 'PAT005', 'STF005', 'SER006',
- '2026-11-25', 'Completed',
+ '2026-11-25', '14:00', 'Completed',
  'Doctor requested chest X-ray',
  'X-ray completed and report prepared',
+ 'Imaging uploaded to clinic archive.',
  FALSE, NULL, NULL),
 
 ('APT006', 'PAT006', 'STF007', 'SER007',
- '2026-12-12', 'Scheduled',
+ '2026-12-12', '15:30', 'Scheduled',
  'Annual health checkup',
  NULL,
+ 'Bring previous blood test results.',
  FALSE, NULL, NULL),
 
 ('APT007', 'PAT001', 'STF001', 'SER002',
- '2026-12-10', 'Scheduled',
+ '2026-12-10', '09:30', 'Scheduled',
  'Follow-up cardiovascular consultation',
  NULL,
+ 'Linked to APT001 cardiovascular referral.',
  FALSE, 'APT001', NULL);
 
 

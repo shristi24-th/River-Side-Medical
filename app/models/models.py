@@ -9,6 +9,7 @@ from sqlalchemy import (
     Boolean,
     ForeignKey,
     CheckConstraint,
+    Index,
     UniqueConstraint,
     func
 )
@@ -67,6 +68,7 @@ class Patient(Base):
             "gender IN ('MALE', 'FEMALE')",
             name="check_gender"
         ),
+        Index("idx_patients_name", "last_name", "first_name"),
     )
 
     patient_id: Mapped[str] = mapped_column(
@@ -117,6 +119,7 @@ class Staff(Base):
             "gender IN ('MALE', 'FEMALE')",
             name="check_gender"
         ),
+        Index("idx_staffs_name", "last_name", "first_name"),
     )
 
     staff_id: Mapped[str] = mapped_column(
@@ -196,6 +199,13 @@ class StaffRole(Base):
 class Service(Base):
     __tablename__ = "services"
 
+    __table_args__ = (
+        CheckConstraint(
+            "fee >= 0",
+            name="check_service_fee_non_negative"
+        ),
+    )
+
     service_id: Mapped[str] = mapped_column(
         String(255), primary_key=True
     )
@@ -249,6 +259,24 @@ class Appointment(Base):
             "'Cancelled', 'No-show')",
             name="check_appointment_status"
         ),
+        CheckConstraint(
+            "appointment_time GLOB '[0-2][0-9]:[0-5][0-9]'",
+            name="check_appointment_time_format"
+        ),
+        CheckConstraint(
+            "previous_appointment_id IS NULL OR "
+            "previous_appointment_id != appointment_id",
+            name="check_no_self_follow_up"
+        ),
+        Index("idx_appointments_patient", "patient_id"),
+        Index(
+            "idx_appointments_staff_date_time",
+            "staff_id",
+            "appointment_date",
+            "appointment_time"
+        ),
+        Index("idx_appointments_service", "service_id"),
+        Index("idx_appointments_date_status", "appointment_date", "status"),
     )
 
     appointment_id: Mapped[str] = mapped_column(
@@ -272,6 +300,12 @@ class Appointment(Base):
     appointment_date: Mapped[date] = mapped_column(
         Date, nullable=False
     )
+    appointment_time: Mapped[str] = mapped_column(
+        String(5),
+        nullable=False,
+        default="09:00",
+        server_default="09:00"
+    )
     status: Mapped[str] = mapped_column(
         String(50),
         nullable=False,
@@ -282,6 +316,9 @@ class Appointment(Base):
         String, nullable=False
     )
     outcome: Mapped[str | None] = mapped_column(
+        String, nullable=True
+    )
+    administrative_notes: Mapped[str | None] = mapped_column(
         String, nullable=True
     )
     follow_up_required: Mapped[bool] = mapped_column(
@@ -308,6 +345,8 @@ class Appointment(Base):
         "Patient",
         back_populates="appointments"
     )
+    staff = relationship("Staff")
+    service = relationship("Service")
 
     previous_appointment = relationship(
         "Appointment",

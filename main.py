@@ -2,10 +2,6 @@ from app.database import init_db, SessionLocal
 from app.daoimpl.sepecific_dao_impl import build_dao_registry
 from app.serviceimpl.healthcare_service_impl import HealthcareService
 from app.gui.login_window import LoginWindow
-from app.models.models import User
-from app.utils.password_utils import verify_password
-from app.daoimpl.sepecific_dao_impl import build_dao_registry
-from app.serviceimpl.auth_service_impl import AuthService
 
 def main():
     # Initialize database
