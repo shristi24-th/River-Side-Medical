@@ -106,7 +106,8 @@ class Patient(Base):
 
     appointments = relationship(
         "Appointment",
-        back_populates="patient"
+        back_populates="patient",
+        passive_deletes="all"
     )
 
 

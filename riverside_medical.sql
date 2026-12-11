@@ -1,3 +1,5 @@
+PRAGMA foreign_keys = ON;
+
 CREATE TABLE patients (
     patient_id VARCHAR(255) PRIMARY KEY ,
     first_name VARCHAR(255) NOT NULL,
@@ -8,7 +10,7 @@ CREATE TABLE patients (
     phone VARCHAR(255) UNIQUE NOT NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     address VARCHAR(255),
-    registration_date NOT NULL DEFAULT CURRENT_TIMESTAMP
+    registration_date DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -51,7 +53,7 @@ CREATE TABLE services (
     description VARCHAR(255),
     fee FLOAT NOT NULL CHECK (fee >= 0),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    added_on NOT NULL DEFAULT CURRENT_TIMESTAMP
+    added_on DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 
@@ -274,13 +276,14 @@ VALUES
 INSERT INTO user_admin
 (user_admin_id, first_name, middle_name, last_name, username, password_hash, email)
 VALUES
-('ADM001', 'Alex', NULL, 'Morgan', 'alex.morgan', 'PLACEHOLDER_HASH_001', 'alex@riverside.com'),
-('ADM002', 'Lisa', 'Marie', 'Scott', 'lisa.scott', 'PLACEHOLDER_HASH_002', 'lisa@riverside.com'),
-('ADM003', 'Mark', NULL, 'Evans', 'mark.evans', 'PLACEHOLDER_HASH_003', 'mark@riverside.com'),
-('ADM004', 'Anna', 'Rose', 'Green', 'anna.green', 'PLACEHOLDER_HASH_004', 'anna@riverside.com'),
-('ADM005', 'Peter', NULL, 'Adams', 'peter.adams', 'PLACEHOLDER_HASH_005', 'peter@riverside.com'),
-('ADM006', 'Rachel', 'Jane', 'Baker', 'rachel.baker', 'PLACEHOLDER_HASH_006', 'rachel@riverside.com'),
-('ADM007', 'Kevin', NULL, 'Young', 'kevin.young', 'PLACEHOLDER_HASH_007', 'kevin@riverside.com');
+('ADM001', 'Alex', NULL, 'Morgan', 'alex.morgan', 'pbkdf2$d27edc1e727508d8bdff7ef1ad1a3324$b9983af324306dfa989edccf4d0ab809a9efdc4f851a20631b72ff1f79a10edf', 'alex@riverside.com'),
+('ADM002', 'Lisa', 'Marie', 'Scott', 'lisa.scott', 'pbkdf2$d104a94d8cc4c730151dba74dff39eac$71de3fec86c68f28849d63b9b6cecf69513a07612c2d0f96b03575c35199f7b2', 'lisa@riverside.com'),
+('ADM003', 'Mark', NULL, 'Evans', 'mark.evans', 'pbkdf2$b4805b8537de3203a83810769a7ab8ff$801c2b5397eaed3fc192ff98ad9d4f008e7baed0f8fff8683ff5fc85ab8c4801', 'mark@riverside.com'),
+('ADM004', 'Anna', 'Rose', 'Green', 'anna.green', 'pbkdf2$74bb5fd5634f69d55d59fdc2f2a2ddde$e5d8b7393419006e4d30e5868b4f4727f789d380423bbc476c3316ef1436c209', 'anna@riverside.com'),
+('ADM005', 'Peter', NULL, 'Adams', 'peter.adams', 'pbkdf2$2f598966cd12c35e051296f26ba8c4c8$39dc2e13bc1743fffe43a4dc3a55276303d4127f3e1d037deb3ea1a6beee2d80', 'peter@riverside.com'),
+('ADM006', 'Rachel', 'Jane', 'Baker', 'rachel.baker', 'pbkdf2$cab36eaccc42c69a1b4d525f747c848a$8c7be39d0dc08aae3f10091750edb3f874e28ac5f31338353b16d37b28e891f4', 'rachel@riverside.com'),
+('ADM007', 'Kevin', NULL, 'Young', 'kevin.young', 'pbkdf2$eebe426a148fc10fc8659e65837b57d1$2ab44797c3911aa6adb8323f1c495fbb9ac727aaee527a44b28906bf07505f0e', 'kevin@riverside.com'),
+('UA001', 'Admin', NULL, 'User', 'admin', 'pbkdf2$771f23eef70cc23ae931e2ac0775b074$1ee8d6863d3bfb6cce16130dcc8d1195eeab94211690cb46bf1f379fb7017af0', 'admin@riverside.com');
 
 
 
