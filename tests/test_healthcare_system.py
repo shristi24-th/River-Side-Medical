@@ -186,6 +186,67 @@ def test_layer1_database_constraints_enforced(db_context):
             "fee": -10.0,
         })
 
+    # CHECK constraint on invalid appointment status
+    with pytest.raises(ValueError, match="A value is not allowed"):
+        daos["Appointments"].create({
+            "appointment_id": "APT_BAD_STATUS",
+            "patient_id": "PAT001",
+            "staff_id": "STF001",
+            "service_id": "SER001",
+            "appointment_date": date(2026, 12, 15),
+            "appointment_time": "11:00",
+            "status": "InvalidStatus",
+            "reason_for_visit": "Test",
+        })
+
+    # Delete referenced parent row blocked by FK
+    with pytest.raises(ValueError, match="cannot be deleted because other records refer to it"):
+        daos["Patients"].delete("PAT001")
+
+    # Bridge duplicate composite PK rejected & update unsupported
+    with pytest.raises(ValueError, match="already exists"):
+        daos["Staff Roles"].create({"staff_id": "STF001", "role_id": "ROL001"})
+    with pytest.raises(NotImplementedError):
+        daos["Staff Roles"].update({"staff_id": "STF001", "role_id": "ROL001"}, {})
+
+
+def test_layer2_transaction_rollback_and_crud_lifecycle(db_context):
+    daos = db_context["daos"]
+    svc = db_context["service"]
+
+    # Forced failure mid-transaction rolls back uncommitted insert
+    patient_dao = daos["Patients"]
+    def failing_op(session):
+        session.add(Patient(
+            patient_id="PAT_ROLLBACK",
+            first_name="Temp",
+            last_name="User",
+            phone="0899998888",
+            email="temp.rollback@example.com",
+        ))
+        session.flush()
+        raise RuntimeError("Simulated mid-operation failure")
+
+    with pytest.raises(RuntimeError, match="Simulated mid-operation failure"):
+        patient_dao._run("create", failing_op)
+    assert svc.get_by_id("Patients", "PAT_ROLLBACK") is None
+
+    # Create, update, SQL-injection safe search, and delete unreferenced patient
+    created = svc.create("Patients", {
+        "patient_id": "PAT_TEMP",
+        "first_name": "'; DROP TABLE patients; --",
+        "last_name": "SafeTest",
+        "phone": "0899997777",
+        "email": "safe.test@example.com",
+    })
+    assert created.patient_id == "PAT_TEMP"
+    assert len(svc.get_all("Patients")) == 3
+
+    updated = svc.update("Patients", "PAT_TEMP", {"address": "London"})
+    assert updated.address == "London"
+    assert svc.delete("Patients", "PAT_TEMP") is True
+    assert svc.get_by_id("Patients", "PAT_TEMP") is None
+
 
 # ------------------------------------------------------------------
 # LAYER 2: DATA ACCESS & ADVANCED SQL QUERIES
@@ -442,3 +503,53 @@ def test_layer4_gui_tabs_crud_history_and_reports(db_context):
             assert int(rf.kpi_vars["total_appointments"].get()) == 3
     finally:
         app.destroy()
+
+
+def test_sql_scripts_execute_cleanly():
+    """Verify riverside_medical.sql builds from scratch and reporting_queries.sql runs cleanly."""
+    import sqlite3
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    schema_sql = (root / "riverside_medical.sql").read_text(encoding="utf-8")
+    queries_sql = (root / "reporting_queries.sql").read_text(encoding="utf-8")
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.executescript(schema_sql)
+        patient_count = conn.execute("SELECT COUNT(*) FROM patients").fetchone()[0]
+        apt_count = conn.execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
+        assert patient_count == 7
+        assert apt_count == 7
+
+        statements = []
+        for raw_stmt in queries_sql.split(";"):
+            lines = [ln for ln in raw_stmt.splitlines() if ln.strip() and not ln.strip().startswith("--")]
+            clean_stmt = "\n".join(lines).strip()
+            if clean_stmt:
+                statements.append(clean_stmt)
+
+        select_outputs = []
+        for stmt in statements:
+            if stmt.upper().startswith("PRAGMA"):
+                conn.execute(stmt)
+                continue
+            rows = conn.execute(stmt).fetchall()
+            select_outputs.append((stmt.splitlines()[0], rows))
+
+        # Verify key reporting outputs from seed data
+        assert len(select_outputs) >= 8
+        # Query 1: active/completed joined appointments -> 7 rows
+        assert len(select_outputs[0][1]) == 7
+        # Query 2: KPI summary -> (7, 3, 4, 2900.0, ...)
+        kpi_row = select_outputs[1][1][0]
+        assert kpi_row[0] == 7
+        assert kpi_row[1] == 3
+        assert kpi_row[3] == pytest.approx(2900.0)
+        # Query 8: EXPLAIN QUERY PLAN uses indexes
+        plan_1 = " ".join(str(x) for r in select_outputs[-2][1] for x in r)
+        plan_2 = " ".join(str(x) for r in select_outputs[-1][1] for x in r)
+        assert "idx_appointments_patient" in plan_1
+        assert "idx_appointments_staff_date_time" in plan_2
+    finally:
+        conn.close()
